@@ -2,6 +2,7 @@ import MainLayout from "../layout/MainLayout";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import GeoSearch from "../components/GeoSearch";
+import api from "../api/client";
 
 export default function NewProject() {
     const navigate = useNavigate();
@@ -18,22 +19,103 @@ export default function NewProject() {
         coords: null,
         summer: "",
         winter: "",
+        monsoon: "",
         zone: "",
         dwgFile: null,
     });
+
+    const getSeason = (month) => {
+        if ([3, 4, 5, 6].includes(month)) return "summer";
+        if ([7, 8, 9].includes(month)) return "monsoon";
+        return "winter";
+    };
+
+    const computeSeasonalAvg = (data) => {
+        const seasons = {
+            summer: [],
+            monsoon: [],
+            winter: []
+        };
+
+        data.daily.time.forEach((date, i) => {
+            const month = new Date(date).getMonth() + 1;
+            const season = getSeason(month);
+
+            const avg =
+                (data.daily.temperature_2m_max[i] +
+                    data.daily.temperature_2m_min[i]) / 2;
+
+            seasons[season].push(avg);
+        });
+
+        return Object.fromEntries(
+            Object.entries(seasons).map(([k, v]) => [
+                k,
+                (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)
+            ])
+        );
+    };
+
+    const computeSeasonalHumidity = (data) => {
+        const seasons = {
+            summer: [],
+            monsoon: [],
+            winter: []
+        };
+
+        data.daily.time.forEach((date, i) => {
+            const month = new Date(date).getMonth() + 1;
+
+            let season;
+            if ([3, 4, 5, 6].includes(month)) season = "summer";
+            else if ([7, 8, 9].includes(month)) season = "monsoon";
+            else season = "winter";
+
+            seasons[season].push(data.daily.relative_humidity_2m_mean[i]);
+        });
+
+        return Object.fromEntries(
+            Object.entries(seasons).map(([k, v]) => [
+                k,
+                (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)
+            ])
+        );
+    };
+
+    const getHumidityType = (avgHumidity) => {
+        return avgHumidity > 60 ? "A" : "B";
+    };
+
+    const getAshraeZone = (lat, seasonalHumidity) => {
+        let zone = 4; // Default to 4B
+        if (lat < 15) zone = "1";
+        else if (lat < 23) zone = "2";
+        else if (lat < 30) zone = "3";
+
+        const humidityType = getHumidityType(seasonalHumidity.summer);
+        setForm((prev) => ({
+            ...prev,
+            zone: `${zone}${humidityType}`
+        }));
+    };
 
     // Auto temperature fetch
     const fetchTemperature = async (lat, lng) => {
         try {
             const res = await fetch(
-                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=temperature_2m_max,temperature_2m_min&timezone=auto`
+                `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=2022-01-01&end_date=2025-12-31&daily=temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean&timezone=auto`
             );
             const data = await res.json();
+            const seasonalAvg = computeSeasonalAvg(data);
+
+            const seasonalHumidity = computeSeasonalHumidity(data);
+            getAshraeZone(lat, seasonalHumidity);
 
             setForm((prev) => ({
                 ...prev,
-                summer: data.daily.temperature_2m_max[0],
-                winter: data.daily.temperature_2m_min[0],
+                summer: seasonalAvg.summer,
+                winter: seasonalAvg.winter,
+                monsoon: seasonalAvg.monsoon
             }));
         } catch (err) {
             console.error(err);
@@ -63,7 +145,7 @@ export default function NewProject() {
 
         setIsUploading(true);
 
-        // Simulate upload process (replace with actual API call)
+        // Simulate upload UI feedback
         setTimeout(() => {
             setUploadedFile(file);
             setForm(prev => ({ ...prev, dwgFile: file }));
@@ -96,60 +178,46 @@ export default function NewProject() {
     };
 
     const handleSubmit = async () => {
-    if (!validate()) return;
+        if (!validate()) return;
 
-    setIsSubmitting(true);
-    setError("");
-
-    try {
-        const user = JSON.parse(localStorage.getItem("user"));
-        if (!user?.email) {
-            setError("User session not found. Please log in again.");
-            setIsSubmitting(false);
-            return;
-        }
-
-        const key = `projects_${user.email}`;
-        const projects = JSON.parse(localStorage.getItem(key)) || [];
-        const projectId = Date.now();
-
-        const newProject = {
-            name: form.name,
-            description: form.description,
-            location: form.location,
-            coords: form.coords,
-            summer: form.summer,
-            winter: form.winter,
-            zone: form.zone,
-            id: projectId,
-            email: user.email,
-            step: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            dwgFileName: uploadedFile?.name || null,
-            dwgFileSize: uploadedFile?.size || null,
-            // ❌ REMOVED: dwgFileData — never store file binary in localStorage
-        };
+        setIsSubmitting(true);
+        setError("");
 
         try {
-            projects.push(newProject);
-            localStorage.setItem(key, JSON.stringify(projects));
-        } catch (storageErr) {
-            // QuotaExceededError
-            setError("Storage limit exceeded. Please clear old projects and try again.");
+            const formData = new FormData();
+            formData.append("project_name", form.name);
+            formData.append("project_description", form.description);
+            formData.append("location", form.location);
+            
+            // Consolidate climate data into a single JSON string for the backend
+            const climate_info = {
+                summer_temp: parseFloat(form.summer) || null,
+                winter_temp: parseFloat(form.winter) || null,
+                monsoon_temp: parseFloat(form.monsoon) || null,
+                zone: form.zone,
+                coords: form.coords
+            };
+            formData.append("climate_info", JSON.stringify(climate_info));
+            
+            if (uploadedFile) {
+                formData.append("dwg_file", uploadedFile);
+            }
+
+            const response = await api.post("/projects/", formData, {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                },
+            });
+
+            navigate(`/project/${response.data.id}`, { replace: true });
+
+        } catch (err) {
+            console.error("Submit error:", err);
+            setError(err.response?.data?.detail || "Something went wrong. Please try again.");
+        } finally {
             setIsSubmitting(false);
-            return;
         }
-
-        navigate(`/project/${projectId}`, { replace: true });
-
-    } catch (err) {
-        console.error("Submit error:", err);
-        setError("Something went wrong. Please try again.");
-    } finally {
-        setIsSubmitting(false);
-    }
-};
+    };
 
     return (
         <MainLayout>
@@ -269,9 +337,9 @@ export default function NewProject() {
                             className="w-full border rounded px-3 py-2 bg-gray-50"
                             readOnly
                         />
-                        <p className="text-xs text-gray-400 mt-1">
+                        {/* <p className="text-xs text-gray-400 mt-1">
                             Automatically fetched based on location
-                        </p>
+                        </p> */}
                     </div>
 
                     {/* Winter Temperature */}
@@ -285,9 +353,25 @@ export default function NewProject() {
                             className="w-full border rounded px-3 py-2 bg-gray-50"
                             readOnly
                         />
-                        <p className="text-xs text-gray-400 mt-1">
+                        {/* <p className="text-xs text-gray-400 mt-1">
                             Automatically fetched based on location
-                        </p>
+                        </p> */}
+                    </div>
+
+                    {/* Monsoon Temperature */}
+                    <div className="mb-3">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Monsoon Design Temperature (°C)
+                        </label>
+                        <input
+                            value={form.monsoon || ""}
+                            placeholder="Auto-fetched from location"
+                            className="w-full border rounded px-3 py-2 bg-gray-50"
+                            readOnly
+                        />
+                        {/* <p className="text-xs text-gray-400 mt-1">
+                            Automatically fetched based on location
+                        </p> */}
                     </div>
 
                     {/* ASHRAE Zone */}
@@ -306,8 +390,11 @@ export default function NewProject() {
                             <option value="1A">1A Very Hot - Humid</option>
                             <option value="2A">2A Hot - Humid</option>
                             <option value="3A">3A Warm - Humid</option>
+                            <option value="3B">3B Warm - Dry</option>
                             <option value="4A">4A Mixed - Humid</option>
+                            <option value="4B">4B Mixed - Dry</option>
                             <option value="5A">5A Cool - Humid</option>
+                            <option value="5B">5B Cool - Dry</option>
                             <option value="6A">6A Cold - Humid</option>
                             <option value="7">7 Very Cold</option>
                             <option value="8">8 Subarctic</option>

@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
+import api from "../api/client";
+
 export default function Signup() {
     const navigate = useNavigate();
 
     const [form, setForm] = useState({
         username: "",
-        name: "",
+        firstName: "",
+        lastName: "",
         email: "",
         password: "",
         confirmPassword: "",
@@ -58,23 +61,14 @@ export default function Signup() {
             err.username = "Username is required";
         } else if (form.username.length < 3) {
             err.username = "Username must be at least 3 characters";
-        } else if (form.username.length > 20) {
-            err.username = "Username must be less than 20 characters";
-        } else if (!/^[a-zA-Z0-9_]+$/.test(form.username)) {
-            err.username = "Username can only contain letters, numbers, and underscores";
-        } else {
-            // Check if username already exists
-            const storedUsers = JSON.parse(localStorage.getItem("users") || "[]");
-            if (storedUsers.some(u => u.username === form.username)) {
-                err.username = "Username already taken";
-            }
         }
 
         // Name validation
-        if (!form.name) {
-            err.name = "Full name is required";
-        } else if (form.name.length < 2) {
-            err.name = "Name must be at least 2 characters";
+        if (!form.firstName) {
+            err.firstName = "First name is required";
+        }
+        if (!form.lastName) {
+            err.lastName = "Last name is required";
         }
 
         // Email validation
@@ -82,14 +76,6 @@ export default function Signup() {
             err.email = "Email is required";
         } else if (!/\S+@\S+\.\S+/.test(form.email)) {
             err.email = "Please enter a valid email address";
-        } else if (!/^[^\s@]+@([^\s@]+\.)+[^\s@]+$/.test(form.email)) {
-            err.email = "Invalid email format";
-        } else {
-            // Check if email already exists
-            const storedUsers = JSON.parse(localStorage.getItem("users") || "[]");
-            if (storedUsers.some(u => u.email === form.email)) {
-                err.email = "Email already registered";
-            }
         }
 
         // Password validation
@@ -97,14 +83,6 @@ export default function Signup() {
             err.password = "Password is required";
         } else if (form.password.length < 8) {
             err.password = "Password must be at least 8 characters";
-        } else if (!/[A-Z]/.test(form.password)) {
-            err.password = "Password must contain at least one uppercase letter";
-        } else if (!/[a-z]/.test(form.password)) {
-            err.password = "Password must contain at least one lowercase letter";
-        } else if (!/[0-9]/.test(form.password)) {
-            err.password = "Password must contain at least one number";
-        } else if (!/[^A-Za-z0-9]/.test(form.password)) {
-            err.password = "Password must contain at least one special character";
         }
 
         // Confirm password validation
@@ -116,13 +94,13 @@ export default function Signup() {
 
         // Terms agreement validation
         if (!form.agree) {
-            err.agree = "You must agree to the Terms of Service and Privacy Policy";
+            err.agree = "You must agree to the Terms";
         }
 
         return err;
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const validationErrors = validate();
 
@@ -132,40 +110,26 @@ export default function Signup() {
             return;
         }
 
-        // Save user to localStorage (mock database)
-        const users = JSON.parse(localStorage.getItem("users") || "[]");
-        const newUser = {
-            id: Date.now(),
-            username: form.username,
-            name: form.name,
-            email: form.email,
-            password: form.password, // In real app, hash this!
-            createdAt: new Date().toISOString()
-        };
+        try {
+            await api.post("/auth/register", {
+                first_name: form.firstName,
+                last_name: form.lastName,
+                username: form.username,
+                work_email: form.email,
+                password: form.password,
+                organization: "Individual" // Default
+            });
 
-        users.push(newUser);
-        localStorage.setItem("users", JSON.stringify(users));
+            setSuccessMessage("Account created successfully! Redirecting to login...");
+            setErrors({});
 
-        // Clear form
-        setForm({
-            username: "",
-            name: "",
-            email: "",
-            password: "",
-            confirmPassword: "",
-            agree: false,
-        });
-
-        // Show success message
-        setSuccessMessage("Account created successfully! Redirecting to login page...");
-
-        // Clear any existing errors
-        setErrors({});
-
-        // Redirect to login page after 2 seconds
-        setTimeout(() => {
-            navigate("/login");
-        }, 2000);
+            setTimeout(() => {
+                navigate("/login");
+            }, 2000);
+        } catch (err) {
+            console.error("Registration error:", err);
+            setErrors({ general: err.response?.data?.detail || "Registration failed. Try a different email/username." });
+        }
     };
 
     return (
@@ -199,6 +163,13 @@ export default function Signup() {
                     </div>
                 )}
 
+                {/* General Error Message */}
+                {errors.general && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-red-600 text-sm text-center">{errors.general}</p>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-5">
 
                     {/* Username */}
@@ -214,7 +185,7 @@ export default function Signup() {
                             </div>
                             <input
                                 type="text"
-                                placeholder="Choose a username (e.g., john_doe)"
+                                placeholder="Choose a username"
                                 className={`w-full pl-10 pr-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.username
                                     ? "border-red-400 focus:ring-red-200"
                                     : "border-gray-300 focus:ring-blue-200 focus:border-blue-500"
@@ -232,42 +203,61 @@ export default function Signup() {
                                 <span>⚠️</span> {errors.username}
                             </p>
                         )}
-                        <p className="text-gray-400 text-xs mt-1">
-                            Only letters, numbers, and underscores (3-20 characters)
-                        </p>
                     </div>
 
-                    {/* Full Name */}
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
-                            Full Name *
-                        </label>
-                        <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                            </div>
+                    {/* Names Row */}
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* First Name */}
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                First Name *
+                            </label>
                             <input
                                 type="text"
-                                placeholder="Enter your full name"
-                                className={`w-full pl-10 pr-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.name
+                                placeholder="First Name"
+                                className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.firstName
                                     ? "border-red-400 focus:ring-red-200"
                                     : "border-gray-300 focus:ring-blue-200 focus:border-blue-500"
                                     }`}
-                                value={form.name}
+                                value={form.firstName}
                                 onChange={(e) => {
-                                    setForm({ ...form, name: e.target.value });
-                                    if (errors.name) setErrors({ ...errors, name: null });
+                                    setForm({ ...form, firstName: e.target.value });
+                                    if (errors.firstName) setErrors({ ...errors, firstName: null });
                                     setSuccessMessage("");
                                 }}
                             />
+                            {errors.firstName && (
+                                <p className="text-red-500 text-xs mt-1">
+                                    {errors.firstName}
+                                </p>
+                            )}
                         </div>
-                        {errors.name && (
-                            <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
-                                <span>⚠️</span> {errors.name}
-                            </p>
-                        )}
+
+                        {/* Last Name */}
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Last Name *
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="Last Name"
+                                className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.lastName
+                                    ? "border-red-400 focus:ring-red-200"
+                                    : "border-gray-300 focus:ring-blue-200 focus:border-blue-500"
+                                    }`}
+                                value={form.lastName}
+                                onChange={(e) => {
+                                    setForm({ ...form, lastName: e.target.value });
+                                    if (errors.lastName) setErrors({ ...errors, lastName: null });
+                                    setSuccessMessage("");
+                                }}
+                            />
+                            {errors.lastName && (
+                                <p className="text-red-500 text-xs mt-1">
+                                    {errors.lastName}
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     {/* Email */}

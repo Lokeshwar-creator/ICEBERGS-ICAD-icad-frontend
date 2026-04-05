@@ -1,24 +1,45 @@
 import MainLayout from "../layout/MainLayout";
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import api from "../api/client";
 import StatCard from "../components/StatCard";
 import ProjectCard from "../components/ProjectCard";
 
 export default function Dashboard() {
     const navigate = useNavigate();
-    const user = JSON.parse(localStorage.getItem("user"));
-    const projects = JSON.parse(localStorage.getItem(`projects_${user?.email}`)) || [];
+    const [user, setUser] = useState(JSON.parse(localStorage.getItem("user")));
+    const [projects, setProjects] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    // ✅ Calculate stats from projects
+    useEffect(() => {
+        const fetchProjects = async () => {
+            try {
+                const res = await api.get("/projects/");
+                setProjects(res.data);
+            } catch (err) {
+                console.error("Failed to fetch projects", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchProjects();
+    }, []);
+
+    // Calculate stats
     const totalProjects = projects.length;
+    const inProgressProjects = projects.filter(p => p.status === "inprogress").length;
+    const openProjects = projects.filter(p => p.status === "open").length;
+    const completedProjects = projects.filter(p => p.status === "completed").length;
 
-    // Calculate projects in progress (step between 1 and 4, not 0 or 5)
-    const inProgressProjects = projects.filter(p => p.step > 0 && p.step < 5).length;
-
-    // Calculate open projects (step === 0)
-    const openProjects = projects.filter(p => p.step === 0).length;
-
-    // Calculate completed projects (step === 5)
-    const completedProjects = projects.filter(p => p.step === 5).length;
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-64">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                </div>
+            </MainLayout>
+        );
+    }
 
     return (
         <MainLayout>

@@ -1,21 +1,46 @@
 import MainLayout from "../layout/MainLayout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../api/client";
 
 export default function Projects() {
-    const user = JSON.parse(localStorage.getItem("user"));
     const navigate = useNavigate();
+    const [projects, setProjects] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const [projects, setProjects] = useState(
-        JSON.parse(localStorage.getItem(`projects_${user?.email}`)) || []
-    );
+    // ✅ STEP MAPPING (Backend String -> UI Index)
+    const STEP_MAP = {
+        "layer_detection": 1,
+        "room_detection": 2,
+        "calculation": 3,
+        "done": 5
+    };
+
+    useEffect(() => {
+        const fetchProjects = async () => {
+            try {
+                const res = await api.get("/projects/");
+                // Map backend step strings to numerical indices for the UI
+                const mapped = res.data.map(p => ({
+                    ...p,
+                    stepIndex: STEP_MAP[p.step] || 0
+                }));
+                setProjects(mapped);
+            } catch (err) {
+                console.error("Fetch projects error:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchProjects();
+    }, []);
 
     // ✅ FILTER STATES
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [stepFilter, setStepFilter] = useState("all");
 
-    // ✅ STEP LABELS (UPDATED ORDER - Heat Load before TR/CFM)
+    // ✅ STEP LABELS
     const STEP_LABELS = [
         "Upload",
         "Layer",
@@ -24,13 +49,6 @@ export default function Projects() {
         "TR/CFM",
         "Export"
     ];
-
-    // ✅ STATUS FROM STEP
-    const getStatus = (step) => {
-        if (step === 0) return "open";
-        if (step === 5) return "completed";
-        return "inprogress";
-    };
 
     // ✅ Get status badge color
     const getStatusColor = (status) => {
@@ -48,53 +66,58 @@ export default function Projects() {
 
     // ✅ Get step badge color
     const getStepColor = (step) => {
-        switch (step) {
-            case 5:
-                return "bg-green-100 text-green-700";
-            case 4:
-                return "bg-purple-100 text-purple-700";
-            case 3:
-                return "bg-blue-100 text-blue-700";
-            case 2:
-                return "bg-indigo-100 text-indigo-700";
-            case 1:
-                return "bg-cyan-100 text-cyan-700";
-            default:
-                return "bg-gray-100 text-gray-700";
-        }
+        if (step >= 5) return "bg-green-100 text-green-700";
+        if (step === 4) return "bg-purple-100 text-purple-700";
+        if (step === 3) return "bg-blue-100 text-blue-700";
+        if (step === 2) return "bg-indigo-100 text-indigo-700";
+        if (step === 1) return "bg-cyan-100 text-cyan-700";
+        return "bg-gray-100 text-gray-700";
     };
 
     // ✅ DATE FORMATTER
-    const formatDate = (date) => {
-        if (!date) return "-";
-        const d = new Date(date);
-        const day = String(d.getDate()).padStart(2, "0");
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const year = d.getFullYear();
-        const hours = String(d.getHours()).padStart(2, "0");
-        const minutes = String(d.getMinutes()).padStart(2, "0");
-        return `${day}/${month}/${year} ${hours}:${minutes}`;
+    const formatDate = (dateString) => {
+        if (!dateString) return "-";
+        const d = new Date(dateString);
+        return d.toLocaleString("en-IN", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
     };
 
     // ✅ DELETE
-    const deleteProject = (id) => {
+    const deleteProject = async (id) => {
         if (window.confirm("Are you sure you want to delete this project?")) {
-            const updated = projects.filter((p) => p.id !== id);
-            setProjects(updated);
-            localStorage.setItem(`projects_${user.email}`, JSON.stringify(updated));
+            try {
+                // Assuming backend has DELETE /projects/{id}
+                await api.delete(`/projects/${id}`);
+                setProjects(projects.filter((p) => p.id !== id));
+            } catch (err) {
+                alert("Failed to delete project");
+            }
         }
     };
 
     // ✅ FILTER LOGIC
     const filteredProjects = projects.filter((p) => {
-        const status = getStatus(p.step);
-
         return (
-            p.name.toLowerCase().includes(search.toLowerCase()) &&
-            (statusFilter === "all" || status === statusFilter) &&
-            (stepFilter === "all" || String(p.step) === stepFilter)
+            p.project_name.toLowerCase().includes(search.toLowerCase()) &&
+            (statusFilter === "all" || p.status === statusFilter) &&
+            (stepFilter === "all" || String(p.stepIndex) === stepFilter)
         );
     });
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center py-20">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+                </div>
+            </MainLayout>
+        );
+    }
 
     // ✅ Get project statistics
     const totalProjects = projects.length;

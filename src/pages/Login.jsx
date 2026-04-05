@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
+import api from "../api/client";
+
 export default function Login() {
     const navigate = useNavigate();
 
@@ -42,34 +44,23 @@ export default function Login() {
 
         setIsLoading(true);
 
-        // Simulate API call delay
-        setTimeout(() => {
-            // Mock login - Validate against stored users
-            const storedUsers = JSON.parse(localStorage.getItem("users") || "[]");
+        try {
+            const response = await api.post("/auth/login", {
+                work_email: form.email,
+                password: form.password
+            });
 
-            // Find user by email
-            const user = storedUsers.find(
-                u => u.email === form.email && u.password === form.password
-            );
+            // Backend sets HttpOnly cookie automatically.
+            // We store non-sensitive user info in localStorage for UI/profile display.
+            localStorage.setItem("user", JSON.stringify(response.data.user));
 
-            if (user) {
-                // Store user session
-                localStorage.setItem("user", JSON.stringify({
-                    id: user.id,
-                    email: user.email,
-                    username: user.username,
-                    name: user.name,
-                    loginTime: new Date().toISOString()
-                }));
-
-                setIsLoading(false);
-                // Use window.location.href for a hard redirect to ensure navigation
-                window.location.href = "/dashboard";
-            } else {
-                setErrors({ general: "Invalid email or password" });
-                setIsLoading(false);
-            }
-        }, 1000);
+            setIsLoading(false);
+            window.location.href = "/dashboard";
+        } catch (err) {
+            console.error("Login error:", err);
+            setErrors({ general: err.response?.data?.detail || "Invalid email or password" });
+            setIsLoading(false);
+        }
     };
 
     return (

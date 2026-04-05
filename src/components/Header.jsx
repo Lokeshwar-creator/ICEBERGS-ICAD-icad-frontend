@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { User, LogOut } from "lucide-react";
+import api from "../api/client";
 
 export default function Header() {
     const navigate = useNavigate();
@@ -8,12 +9,23 @@ export default function Header() {
 
     const [open, setOpen] = useState(false);
 
+    const handleLogout = async () => {
+        try {
+            await api.post("/auth/logout");
+        } catch (err) {
+            console.error("Logout error:", err);
+        } finally {
+            localStorage.removeItem("user");
+            window.location.href = "/login";
+        }
+    };
+
     return (
         <header className="bg-white shadow fixed top-0 w-full z-50 flex justify-between items-center px-6 py-3">
 
             {/* Left - Logo */}
             <div className="flex items-center gap-2">
-                <img src="logo.jpg" alt="logo" className="h-10" />
+                <img src="/logo.jpg" alt="logo" className="h-10" />
                 <span className="font-bold text-lg text-gray-700">
                     IcebergTech ICAD HVAC
                 </span>
@@ -51,10 +63,7 @@ export default function Header() {
                 {/* Logout */}
                 <LogOut
                     className="cursor-pointer"
-                    onClick={() => {
-                        localStorage.removeItem("user");
-                        navigate("/login");
-                    }}
+                    onClick={handleLogout}
                 />
             </div>
         </header>
