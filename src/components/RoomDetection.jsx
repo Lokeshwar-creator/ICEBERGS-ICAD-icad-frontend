@@ -1,278 +1,179 @@
 import { useState } from "react";
 
-/* ✅ ALL 8 ROOMS */
-const roomsData = [
-    { id: "R1", area: 42.3, type: "glass" },
-    { id: "R2", area: 28.7, type: "wall" },
-    { id: "R3", area: 18.4, type: "glass" },
-    { id: "R4", area: 12.1, type: "wall" },
-    { id: "R5", area: 31.2, type: "wall" },
-    { id: "R6", area: 9.8, type: "glass" },
-    { id: "R7", area: 8.2, type: "wall" },
-    { id: "R8", area: 55.6, type: "glass" },
-];
+const toSqm = (sqft) => (sqft / 10.764).toFixed(2);
 
-/* ✅ UNIT CONVERSION */
-const toSqft = (area) => (area * 10.764).toFixed(1);
-
-export default function RoomDetectionAdvanced({ onNext }) {
-
-    /* ✅ ALL ROOMS INCLUDED BY DEFAULT */
-    const [roomList, setRoomList] = useState(
-        roomsData.map((r, i) => ({
-            ...r,
-            name: `Room ${i + 1}`,
-            include: true,
-        }))
-    );
-
+export default function RoomDetection({ rooms = [], onToggleRoom, onNext }) {
+    const [unit, setUnit] = useState("sqft"); // backend stores sqft
     const [selected, setSelected] = useState(null);
-    const [unit, setUnit] = useState("sqm");
 
-    /* ✅ TOGGLE INCLUDE */
-    const toggleInclude = (id) => {
-        const updated = roomList.map((r) =>
-            r.id === id ? { ...r, include: !r.include } : r
-        );
-        setRoomList(updated);
+    const includedCount = rooms.filter(r => r.is_included).length;
+
+    const getArea = (r) => {
+        const sqft = r.area_sqft || 0;
+        return unit === "sqft" ? sqft.toFixed(1) : toSqm(sqft);
     };
 
+    const getAreaLabel = () => unit === "sqft" ? "Area (sqft)" : "Area (m²)";
+
     return (
-        <div className="p-6">
-
-            {/* HEADER */}
-            <h2 className="font-semibold text-lg mb-4">
-                Floor Plan — Room Detection
-            </h2>
-
-            <div className="grid grid-cols-3 gap-6">
-
-                <div className="col-span-2 bg-black p-2 rounded-xl shadow">
-
-                    <svg viewBox="0 0 1000 500" className="w-full h-[450px]">
-
-                        {/* BACKGROUND */}
-                        <rect x="0" y="0" width="1000" height="500" fill="#0b0f19" />
-
-                        {/* ROOM 1 */}
-                        <polygon
-                            points="50,50 300,50 300,200 50,200"
-                            fill="#2a3b4c"
-                            stroke="#8ecae6"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[0])}
-                        />
-                        <text x="110" y="120" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 1
-                        </text>
-                        <text x="110" y="140" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[0].area)} sqft
-                        </text>
-
-                        {/* ROOM 2 */}
-                        <polygon
-                            points="300,50 550,50 550,200 300,200"
-                            fill="#3d405b"
-                            stroke="#cdb4db"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[1])}
-                        />
-                        <text x="370" y="120" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 2
-                        </text>
-                        <text x="370" y="140" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[1].area)} sqft
-                        </text>
-
-                        {/* ROOM 3 */}
-                        <polygon
-                            points="50,200 300,200 250,350 50,350"
-                            fill="#344e41"
-                            stroke="#95d5b2"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[2])}
-                        />
-                        <text x="110" y="270" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 3
-                        </text>
-                        <text x="110" y="290" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[2].area)} sqft
-                        </text>
-
-                        {/* ROOM 4 */}
-                        <polygon
-                            points="300,200 550,200 550,350 250,350"
-                            fill="#4a4e69"
-                            stroke="#9a8c98"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[3])}
-                        />
-                        <text x="370" y="270" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 4
-                        </text>
-                        <text x="370" y="290" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[3].area)} sqft
-                        </text>
-
-                        {/* ROOM 5 */}
-                        <polygon
-                            points="550,50 900,50 900,250 550,200"
-                            fill="#2b2d42"
-                            stroke="#adb5bd"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[4])}
-                        />
-                        <text x="700" y="140" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 5
-                        </text>
-                        <text x="700" y="160" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[4].area)} sqft
-                        </text>
-
-                        {/* ROOM 6 */}
-                        <polygon
-                            points="550,200 900,250 900,400 550,350"
-                            fill="#1b4332"
-                            stroke="#74c69d"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[5])}
-                        />
-                        <text x="700" y="300" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 6
-                        </text>
-                        <text x="700" y="320" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[5].area)} sqft
-                        </text>
-
-                        {/* ROOM 7 */}
-                        <polygon
-                            points="50,350 250,350 250,450 50,450"
-                            fill="#3a5a40"
-                            stroke="#a3b18a"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[6])}
-                        />
-                        <text x="110" y="410" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 7
-                        </text>
-                        <text x="110" y="430" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[6].area)} sqft
-                        </text>
-
-                        {/* ROOM 8 */}
-                        <polygon
-                            points="250,350 550,350 550,450 250,450"
-                            fill="#22223b"
-                            stroke="#c9ada7"
-                            strokeWidth="1.5"
-                            onClick={() => setSelected(roomList[7])}
-                        />
-                        <text x="350" y="410" fill="white" fontSize="11" fontFamily="monospace">
-                            Room 8
-                        </text>
-                        <text x="350" y="430" fill="#9ca3af" fontSize="10">
-                            {toSqft(roomList[7].area)} sqft
-                        </text>
-
-                    </svg>
+        <div>
+            {rooms.length === 0 ? (
+                <div className="text-center py-12 text-gray-500">
+                    <p className="text-4xl mb-4">🏠</p>
+                    <p className="font-medium">No rooms detected yet.</p>
+                    <p className="text-sm mt-1">Room detection is still processing or returned no results.</p>
                 </div>
+            ) : (
+                <>
+                    {/* Stats bar */}
+                    <div className="flex gap-4 mb-4 flex-wrap">
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2 text-sm">
+                            <span className="font-semibold text-blue-700">{rooms.length}</span>
+                            <span className="text-blue-600 ml-1">rooms detected</span>
+                        </div>
+                        <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-2 text-sm">
+                            <span className="font-semibold text-green-700">{includedCount}</span>
+                            <span className="text-green-600 ml-1">included in calculation</span>
+                        </div>
+                        <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2 text-sm">
+                            <span className="font-semibold text-gray-700">{rooms.length - includedCount}</span>
+                            <span className="text-gray-600 ml-1">excluded</span>
+                        </div>
 
+                        {/* Unit toggle */}
+                        <div className="ml-auto flex gap-1 bg-gray-100 p-1 rounded-lg">
+                            <button
+                                onClick={() => setUnit("sqft")}
+                                className={`px-3 py-1 rounded text-sm font-medium transition-all ${unit === "sqft" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-200"}`}
+                            >
+                                sqft
+                            </button>
+                            <button
+                                onClick={() => setUnit("sqm")}
+                                className={`px-3 py-1 rounded text-sm font-medium transition-all ${unit === "sqm" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-200"}`}
+                            >
+                                m²
+                            </button>
+                        </div>
+                    </div>
 
+                    {/* Two-column layout */}
+                    <div className="grid grid-cols-3 gap-4">
+                        {/* Room table — spans 2 cols */}
+                        <div className="col-span-2 bg-white rounded-xl shadow overflow-hidden">
+                            <table className="w-full text-sm text-center">
+                                <thead className="bg-gray-100">
+                                    <tr>
+                                        <th className="p-3 text-left">Room Name</th>
+                                        <th className="p-3">Type</th>
+                                        <th className="p-3">{getAreaLabel()}</th>
+                                        <th className="p-3">Is Room</th>
+                                        <th className="p-3">Include</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rooms.map(r => (
+                                        <tr
+                                            key={r.id}
+                                            className={`border-t cursor-pointer transition-colors ${selected?.id === r.id ? "bg-blue-50" : "hover:bg-gray-50"}`}
+                                            onClick={() => setSelected(r)}
+                                        >
+                                            <td className="p-3 text-left font-medium">{r.name || r.id}</td>
+                                            <td className="p-3">
+                                                <span className={`px-2 py-1 rounded text-xs ${
+                                                    r.room_type === "glass"
+                                                        ? "bg-blue-100 text-blue-600"
+                                                        : "bg-green-100 text-green-600"
+                                                }`}>
+                                                    {r.room_type || "wall"}
+                                                </span>
+                                            </td>
+                                            <td className="p-3">{getArea(r)}</td>
+                                            <td className="p-3">
+                                                <span className={`text-xs font-medium ${r.is_room ? "text-green-600" : "text-gray-400"}`}>
+                                                    {r.is_room ? "Yes" : "No"}
+                                                </span>
+                                            </td>
+                                            <td className="p-3" onClick={e => e.stopPropagation()}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={r.is_included}
+                                                    onChange={() => onToggleRoom(r.id, !r.is_included)}
+                                                    className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
 
-            </div>
+                        {/* Room detail panel */}
+                        <div className="bg-white rounded-xl shadow p-4">
+                            {selected ? (
+                                <>
+                                    <h3 className="font-semibold mb-3 text-gray-800">Room Details</h3>
+                                    <div className="space-y-3">
+                                        <div>
+                                            <p className="text-xs text-gray-500">Name</p>
+                                            <p className="font-medium">{selected.name || selected.id}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-500">Type</p>
+                                            <p className="font-medium capitalize">{selected.room_type || "wall"}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-500">Area (sqft)</p>
+                                            <p className="font-medium">{selected.area_sqft?.toFixed(1) || "-"}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-500">Area (m²)</p>
+                                            <p className="font-medium">{toSqm(selected.area_sqft || 0)}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-500">Included in Calculation</p>
+                                            <p className={`font-medium ${selected.is_included ? "text-green-600" : "text-red-500"}`}>
+                                                {selected.is_included ? "Yes" : "No"}
+                                            </p>
+                                        </div>
+                                        {selected.calculation_params && (
+                                            <div>
+                                                <p className="text-xs text-gray-500">Custom Params</p>
+                                                <pre className="text-xs bg-gray-50 p-2 rounded overflow-auto">
+                                                    {JSON.stringify(selected.calculation_params, null, 2)}
+                                                </pre>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center h-full text-gray-400 py-8">
+                                    <span className="text-3xl mb-2">👆</span>
+                                    <p className="text-sm text-center">Click a room to see details</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
 
-            {/* 🔥 UNIT TOGGLE */}
-            <div className="flex justify-end mt-4">
-                <button
-                    onClick={() =>
-                        setUnit(unit === "sqm" ? "sqft" : "sqm")
-                    }
-                    className="px-4 py-2 bg-gray-200 rounded"
-                >
-                    Toggle to {unit === "sqm" ? "sqft" : "m²"}
-                </button>
-            </div>
+                    <div className="mt-2 p-3 bg-blue-50 rounded text-xs text-blue-700">
+                        💡 Uncheck rooms to exclude them from heat load calculation. Click a row to see room details.
+                    </div>
+                </>
+            )}
 
-            {/* 🔥 TABLE */}
-            <div className="mt-6 bg-white rounded-xl shadow overflow-hidden">
-
-                <h3 className="p-4 font-semibold border-b">
-                    Room Data
-                </h3>
-
-                <table className="w-full text-sm text-center">
-
-                    <thead className="bg-gray-100">
-                        <tr>
-                            <th>Room</th>
-                            <th>Type</th>
-                            <th>Area</th>
-                            <th>Perimeter</th>
-                            <th>Include</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {roomList.map((r) => {
-                            const perimeter = (Math.sqrt(r.area) * 4).toFixed(1);
-
-                            return (
-                                <tr key={r.id} className="border-t">
-
-                                    <td className="font-medium">{r.name}</td>
-
-                                    <td>
-                                        <span className={`px-2 py-1 rounded text-xs ${r.type === "glass"
-                                            ? "bg-blue-100 text-blue-600"
-                                            : "bg-green-100 text-green-600"
-                                            }`}>
-                                            {r.type}
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        {unit === "sqm"
-                                            ? `${r.area} m²`
-                                            : `${toSqft(r.area)} sqft`}
-                                    </td>
-
-                                    <td>{perimeter} m</td>
-
-                                    <td>
-                                        <input
-                                            type="checkbox"
-                                            checked={r.include}
-                                            onChange={() => toggleInclude(r.id)}
-                                        />
-                                    </td>
-
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-
-                </table>
-            </div>
-
-            {/* 🔥 NEXT BUTTON */}
             <div className="flex justify-end mt-6">
                 <button
-                    onClick={() => {
-                        const selectedRooms = roomList.filter((r) => r.include);
-
-                        localStorage.setItem(
-                            "detectedRooms",
-                            JSON.stringify(selectedRooms)
-                        );
-
-                        onNext();
-                    }}
-                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition-colors"
+                    onClick={onNext}
+                    disabled={includedCount === 0}
+                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    Proceed →
+                    {rooms.length === 0
+                        ? "Waiting for rooms..."
+                        : includedCount === 0
+                            ? "Include at least one room"
+                            : `Calculate Heat Load (${includedCount} rooms) →`}
                 </button>
             </div>
-
         </div>
     );
 }

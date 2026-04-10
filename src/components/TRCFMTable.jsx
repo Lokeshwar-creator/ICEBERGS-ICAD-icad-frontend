@@ -1,186 +1,131 @@
-import { useEffect, useState } from "react";
+// TRCFMTable — TR/CFM summary table using backend-calculated results.
+// Thumb rule reference columns shown alongside backend results.
+// Props:
+//   rooms  — array from GET /projects/{id}/rooms (with tr, cfm after step 3)
+//   onNext — callback to advance to Export step
 
-// Thumb Rule: 140 sq ft = 1 TR, 1 TR = 400 CFM
-const calcTRBySqft = (areaSqft) => {
-    return (areaSqft / 140).toFixed(2);
-};
+import { useState } from "react";
 
-const calcCFMByTR = (tr) => {
-    return Math.round(tr * 400);
-};
+// Thumb rule: 140 sqft = 1 TR, 1 TR = 400 CFM
+const thumbRuleTR = (areaSqft) => (areaSqft / 140).toFixed(2);
+const thumbRuleCFM = (areaSqft) => Math.round((areaSqft / 140) * 400);
 
-// For m²: 1 m² = 10.764 sq ft, so TR = (area_m2 * 10.764) / 140 = area_m2 * 0.0768857
-const calcTRBySqm = (areaSqm) => {
-    return (areaSqm * 10.764 / 140).toFixed(2);
-};
+export default function TRCFMTable({ rooms = [], onNext }) {
+    const [showThumbRule, setShowThumbRule] = useState(false);
 
-const calcCFMBySqm = (areaSqm) => {
-    const tr = areaSqm * 10.764 / 140;
-    return Math.round(tr * 400);
-};
+    const included = rooms.filter(r => r.is_included);
+    const hasResults = included.some(r => r.tr !== null && r.tr !== undefined);
 
-export default function TRCFMTable({ onNext }) {
-    const [rooms, setRooms] = useState([]);
-    const [areaUnit, setAreaUnit] = useState("sqm"); // "sqm" or "sqft"
-
-    useEffect(() => {
-        const data = JSON.parse(localStorage.getItem("detectedRooms")) || [];
-        setRooms(data);
-    }, []);
-
-    // Get area value based on selected unit
-    const getAreaValue = (areaSqm) => {
-        if (areaUnit === "sqm") {
-            return areaSqm;
-        } else {
-            return areaSqm * 10.764;
-        }
-    };
-
-    // Get display area string
-    const getDisplayArea = (areaSqm) => {
-        if (areaUnit === "sqm") {
-            return areaSqm.toFixed(2);
-        } else {
-            return (areaSqm * 10.764).toFixed(0);
-        }
-    };
-
-    // Calculate TR based on selected unit
-    const getTR = (areaSqm) => {
-        if (areaUnit === "sqm") {
-            return calcTRBySqm(areaSqm);
-        } else {
-            return calcTRBySqft(areaSqm * 10.764);
-        }
-    };
-
-    // Calculate CFM based on selected unit
-    const getCFM = (areaSqm) => {
-        if (areaUnit === "sqm") {
-            return calcCFMBySqm(areaSqm);
-        } else {
-            const tr = parseFloat(calcTRBySqft(areaSqm * 10.764));
-            return calcCFMByTR(tr);
-        }
-    };
-
-    const getAreaLabel = () => {
-        return areaUnit === "sqm" ? "Area (m²)" : "Area (sq ft)";
-    };
-
-    // Calculate totals based on selected unit
-    const totalArea = rooms.reduce((sum, r) => sum + getAreaValue(r.area), 0);
-    const totalTR = rooms.reduce((sum, r) => sum + parseFloat(getTR(r.area)), 0);
-    const totalCFM = rooms.reduce((sum, r) => sum + getCFM(r.area), 0);
+    const totalTR = included.reduce((s, r) => s + (r.tr || 0), 0);
+    const totalCFM = included.reduce((s, r) => s + (r.cfm || 0), 0);
+    const totalAreaSqft = included.reduce((s, r) => s + (r.area_sqft || 0), 0);
+    const thumbTotalTR = totalAreaSqft / 140;
+    const thumbTotalCFM = thumbTotalTR * 400;
 
     return (
-        <div className="p-6">
-
-            <div className="flex justify-between items-center mb-4">
+        <div className="p-2">
+            <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
                 <div>
-                    <h2 className="text-xl font-bold">TR / CFM by Thumb Rule</h2>
+                    <h2 className="text-xl font-bold">TR / CFM Results</h2>
                     <p className="text-sm text-gray-500 mt-1">
-                        Thumb Rule: 140 sq ft = 1 TR | 1 TR = 400 CFM
+                        Backend HVAC calculation results for {included.length} included rooms
                     </p>
                 </div>
-
-                {/* Toggle Button for Area Unit */}
-                <div className="flex gap-2 bg-gray-100 p-1 rounded-lg">
-                    <button
-                        onClick={() => setAreaUnit("sqm")}
-                        className={`px-4 py-1 rounded-md text-sm font-medium transition-all ${areaUnit === "sqm"
-                            ? "bg-blue-600 text-white shadow-sm"
-                            : "text-gray-600 hover:bg-gray-200"
-                            }`}
-                    >
-                        m²
-                    </button>
-                    <button
-                        onClick={() => setAreaUnit("sqft")}
-                        className={`px-4 py-1 rounded-md text-sm font-medium transition-all ${areaUnit === "sqft"
-                            ? "bg-blue-600 text-white shadow-sm"
-                            : "text-gray-600 hover:bg-gray-200"
-                            }`}
-                    >
-                        sq ft
-                    </button>
-                </div>
+                <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={showThumbRule}
+                        onChange={e => setShowThumbRule(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    Show thumb-rule comparison (140 sqft = 1 TR)
+                </label>
             </div>
 
-            <div className="bg-white rounded-xl shadow overflow-hidden">
-
-                <table className="w-full text-center text-sm">
-
-                    <thead className="bg-gray-100">
-                        <tr>
-                            <th className="p-3">Room ID</th>
-                            <th>Room Name</th>
-                            <th>Type</th>
-                            <th>{getAreaLabel()}</th>
-                            <th>TR (Thumb Rule)</th>
-                            <th>CFM (Thumb Rule)</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {rooms.length === 0 ? (
+            {!hasResults ? (
+                <div className="text-center py-12 text-gray-500">
+                    <p className="text-4xl mb-4">📐</p>
+                    <p className="font-medium">No calculation results available.</p>
+                    <p className="text-sm mt-1 text-gray-400">Complete the heat load calculation step first.</p>
+                </div>
+            ) : (
+                <div className="bg-white rounded-xl shadow overflow-hidden">
+                    <table className="w-full text-center text-sm">
+                        <thead className="bg-gray-100">
                             <tr>
-                                <td colSpan="6" className="p-8 text-center text-gray-500">
-                                    No rooms detected yet. Please run room detection first.
-                                </td>
+                                <th className="p-3 text-left">Room Name</th>
+                                <th className="p-3">Type</th>
+                                <th className="p-3">Area (sqft)</th>
+                                <th className="p-3 text-blue-700">TR (Calculated)</th>
+                                <th className="p-3 text-purple-700">CFM (Calculated)</th>
+                                {showThumbRule && (
+                                    <>
+                                        <th className="p-3 text-gray-500">TR (Thumb Rule)</th>
+                                        <th className="p-3 text-gray-500">CFM (Thumb Rule)</th>
+                                    </>
+                                )}
                             </tr>
-                        ) : (
-                            rooms.map((r) => {
-                                return (
-                                    <tr key={r.id} className="border-t hover:bg-gray-50">
-                                        <td className="p-3 font-medium">{r.id}</td>
-                                        <td className="p-3">{r.name}</td>
-                                        <td className="p-3">
-                                            <span className={`px-2 py-1 rounded text-xs ${r.type === "glass"
+                        </thead>
+                        <tbody>
+                            {included.map(r => (
+                                <tr key={r.id} className="border-t hover:bg-gray-50">
+                                    <td className="p-3 text-left font-medium">{r.name || r.id}</td>
+                                    <td className="p-3">
+                                        <span className={`px-2 py-1 rounded text-xs ${
+                                            r.room_type === "glass"
                                                 ? "bg-blue-100 text-blue-600"
                                                 : "bg-green-100 text-green-600"
-                                                }`}>
-                                                {r.type}
-                                            </span>
-                                        </td>
-                                        <td className="p-3 font-medium">{getDisplayArea(r.area)}</td>
-                                        <td className="p-3 font-semibold text-blue-600">{getTR(r.area)}</td>
-                                        <td className="p-3 font-semibold text-purple-600">{getCFM(r.area).toLocaleString()}</td>
-                                    </tr>
-                                );
-                            })
-                        )}
-                    </tbody>
-
-                    {rooms.length > 0 && (
-                        <tfoot className="bg-gray-50 font-semibold">
-                            <tr className="border-t">
-                                <td colSpan="3" className="p-3 text-right">TOTAL:</td>
-                                <td className="p-3">{totalArea.toFixed(areaUnit === "sqm" ? 2 : 0)}</td>
+                                        }`}>
+                                            {r.room_type || "wall"}
+                                        </span>
+                                    </td>
+                                    <td className="p-3">{r.area_sqft?.toFixed(1) || "-"}</td>
+                                    <td className="p-3 font-semibold text-blue-600">
+                                        {r.tr?.toFixed(3) || "-"}
+                                    </td>
+                                    <td className="p-3 font-semibold text-purple-600">
+                                        {r.cfm ? Math.round(r.cfm).toLocaleString() : "-"}
+                                    </td>
+                                    {showThumbRule && (
+                                        <>
+                                            <td className="p-3 text-gray-500">
+                                                {thumbRuleTR(r.area_sqft || 0)}
+                                            </td>
+                                            <td className="p-3 text-gray-500">
+                                                {thumbRuleCFM(r.area_sqft || 0).toLocaleString()}
+                                            </td>
+                                        </>
+                                    )}
+                                </tr>
+                            ))}
+                        </tbody>
+                        <tfoot className="bg-gray-50 font-semibold border-t-2">
+                            <tr>
+                                <td colSpan="2" className="p-3 text-right">TOTAL:</td>
+                                <td className="p-3">{totalAreaSqft.toFixed(0)}</td>
                                 <td className="p-3 text-blue-600">{totalTR.toFixed(2)}</td>
-                                <td className="p-3 text-purple-600">{totalCFM.toLocaleString()}</td>
+                                <td className="p-3 text-purple-600">{Math.round(totalCFM).toLocaleString()}</td>
+                                {showThumbRule && (
+                                    <>
+                                        <td className="p-3 text-gray-500">{thumbTotalTR.toFixed(2)}</td>
+                                        <td className="p-3 text-gray-500">{Math.round(thumbTotalCFM).toLocaleString()}</td>
+                                    </>
+                                )}
                             </tr>
                         </tfoot>
-                    )}
-
-                </table>
-            </div>
-
-
-
-
+                    </table>
+                </div>
+            )}
 
             <div className="flex justify-end mt-6">
                 <button
                     onClick={onNext}
-                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition-colors"
-                    disabled={rooms.length === 0}
+                    disabled={!hasResults}
+                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    Proceed →
+                    Proceed to Export →
                 </button>
             </div>
-
         </div>
     );
 }

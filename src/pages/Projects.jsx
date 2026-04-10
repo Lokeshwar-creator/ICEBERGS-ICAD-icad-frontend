@@ -13,7 +13,7 @@ export default function Projects() {
         "layer_detection": 1,
         "room_detection": 2,
         "calculation": 3,
-        "done": 5
+        "done": 5,
     };
 
     useEffect(() => {
@@ -121,9 +121,9 @@ export default function Projects() {
 
     // ✅ Get project statistics
     const totalProjects = projects.length;
-    const completedProjects = projects.filter(p => p.step === 5).length;
-    const inProgressProjects = projects.filter(p => p.step > 0 && p.step < 5).length;
-    const openProjects = projects.filter(p => p.step === 0).length;
+    const completedProjects = projects.filter(p => p.status === "completed").length;
+    const inProgressProjects = projects.filter(p => p.status === "inprogress").length;
+    const openProjects = projects.filter(p => p.status === "open").length;
 
     return (
         <MainLayout>
@@ -222,40 +222,38 @@ export default function Projects() {
                                     </tr>
                                 ) : (
                                     filteredProjects.map((p) => {
-                                        const status = getStatus(p.step);
-
                                         return (
                                             <tr
                                                 key={p.id}
                                                 className="border-t hover:bg-gray-50 cursor-pointer transition-colors"
                                                 onClick={() => navigate(`/project/${p.id}`)}
                                             >
-                                                <td className="p-3 text-sm text-gray-500">
-                                                    #{p.id}
+                                                <td className="p-3 text-sm text-gray-500 font-mono text-xs">
+                                                    {String(p.id).slice(0, 8)}...
                                                 </td>
                                                 <td className="p-3 font-medium text-gray-800">
-                                                    {p.name}
+                                                    {p.project_name}
                                                 </td>
                                                 <td className="p-3">
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStepColor(p.step)}`}>
-                                                        {STEP_LABELS[p.step] || "Upload"}
+                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStepColor(p.stepIndex)}`}>
+                                                        {STEP_LABELS[p.stepIndex] || "Upload"}
                                                     </span>
                                                 </td>
                                                 <td className="p-3 text-sm text-gray-600">
                                                     {p.location || "-"}
                                                 </td>
                                                 <td className="p-3">
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(status)}`}>
-                                                        {status === "completed" ? "✓ Completed" :
-                                                            status === "open" ? "○ Open" :
+                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(p.status)}`}>
+                                                        {p.status === "completed" ? "✓ Completed" :
+                                                            p.status === "open" ? "○ Open" :
                                                                 "⏳ In Progress"}
                                                     </span>
                                                 </td>
                                                 <td className="p-3 text-sm text-gray-500">
-                                                    {formatDate(p.createdAt || p.date)}
+                                                    {formatDate(p.created_at)}
                                                 </td>
                                                 <td className="p-3 text-sm text-gray-500">
-                                                    {formatDate(p.updatedAt || p.date)}
+                                                    {formatDate(p.updated_at)}
                                                 </td>
                                                 <td
                                                     className="p-3 text-center space-x-2"
