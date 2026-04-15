@@ -169,7 +169,7 @@ export default function ProjectWorkflow() {
             }
             return;
         }
-        pollRef.current = setInterval(async () => {
+        pollRef.current = setInterval(async () => { // 10s interval to reduce server load
             try {
                 const res = await api.get(`/projects/${id}`);
                 const p = res.data;
@@ -188,7 +188,7 @@ export default function ProjectWorkflow() {
             } catch (err) {
                 console.error("Polling error:", err);
             }
-        }, 3000);
+        }, 10000);
         return () => {
             if (pollRef.current) clearInterval(pollRef.current);
         };

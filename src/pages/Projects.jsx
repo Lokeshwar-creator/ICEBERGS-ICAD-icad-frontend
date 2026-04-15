@@ -7,6 +7,7 @@ export default function Projects() {
     const navigate = useNavigate();
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState("");
 
     // ✅ STEP MAPPING (Backend String -> UI Index)
     const STEP_MAP = {
@@ -28,6 +29,7 @@ export default function Projects() {
                 setProjects(mapped);
             } catch (err) {
                 console.error("Fetch projects error:", err);
+                setFetchError("Failed to load projects. Please check your connection and try again.");
             } finally {
                 setLoading(false);
             }
@@ -114,6 +116,25 @@ export default function Projects() {
             <MainLayout>
                 <div className="flex justify-center py-20">
                     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+                </div>
+            </MainLayout>
+        );
+    }
+
+    if (fetchError) {
+        return (
+            <MainLayout>
+                <div className="p-6">
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+                        <p className="text-red-600 font-medium text-lg mb-2">⚠ Unable to Load Projects</p>
+                        <p className="text-red-500 text-sm mb-4">{fetchError}</p>
+                        <button
+                            onClick={() => window.location.reload()}
+                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+                        >
+                            Retry
+                        </button>
+                    </div>
                 </div>
             </MainLayout>
         );
