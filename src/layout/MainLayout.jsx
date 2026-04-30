@@ -9,7 +9,7 @@ export default function MainLayout({ children }) {
             <Header />
 
             {/* Main Content */}
-            <main className="flex-grow pt-16 px-4 md:px-6">
+            <main className="flex-grow pt-14 px-4 md:px-6">
                 {children}
             </main>
 

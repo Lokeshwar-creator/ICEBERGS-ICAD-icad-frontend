@@ -1,314 +1,156 @@
 import MainLayout from "../layout/MainLayout";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/client";
+import { getStoredProjects, deleteStoredProject } from "../data/mockData";
+
+const STEP_LABELS = ["Upload","Layers","Rooms","Heat Load","TR/CFM","Ducting","Completed"];
+const STEP_COLORS = [
+  "bg-gray-100 text-gray-600",
+  "bg-cyan-100 text-cyan-700",
+  "bg-indigo-100 text-indigo-700",
+  "bg-blue-100 text-blue-700",
+  "bg-purple-100 text-purple-700",
+  "bg-orange-100 text-orange-700",
+  "bg-emerald-100 text-emerald-700",
+];
+
+function getStepIdx(project) {
+  return project.step === "done" ? 6 : 0;
+}
+
+function formatDate(d) {
+  if (!d) return "—";
+  return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
 
 export default function Projects() {
-    const navigate = useNavigate();
-    const [projects, setProjects] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [fetchError, setFetchError] = useState("");
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState([]);
+  const [search, setSearch] = useState("");
 
-    // ✅ STEP MAPPING (Backend String -> UI Index)
-    const STEP_MAP = {
-        "layer_detection": 1,
-        "room_detection": 2,
-        "calculation": 3,
-        "done": 5,
-    };
+  useEffect(() => { setProjects(getStoredProjects()); }, []);
 
-    useEffect(() => {
-        const fetchProjects = async () => {
-            try {
-                const res = await api.get("/projects/");
-                // Map backend step strings to numerical indices for the UI
-                const mapped = res.data.map(p => ({
-                    ...p,
-                    stepIndex: STEP_MAP[p.step] || 0
-                }));
-                setProjects(mapped);
-            } catch (err) {
-                console.error("Fetch projects error:", err);
-                setFetchError("Failed to load projects. Please check your connection and try again.");
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchProjects();
-    }, []);
+  const filtered = projects.filter(p =>
+    p.project_name?.toLowerCase().includes(search.toLowerCase()) ||
+    p.location?.toLowerCase().includes(search.toLowerCase())
+  );
 
-    // ✅ FILTER STATES
-    const [search, setSearch] = useState("");
-    const [statusFilter, setStatusFilter] = useState("all");
-    const [stepFilter, setStepFilter] = useState("all");
+  const handleDelete = (id, e) => {
+    e.stopPropagation();
+    if (!window.confirm("Delete this project?")) return;
+    deleteStoredProject(id);
+    setProjects(getStoredProjects());
+  };
 
-    // ✅ STEP LABELS
-    const STEP_LABELS = [
-        "Upload",
-        "Layer",
-        "Room",
-        "Heat Load",
-        "TR/CFM",
-        "Export"
-    ];
+  return (
+    <MainLayout>
+      <div className="max-w-screen-xl mx-auto px-6 py-8">
 
-    // ✅ Get status badge color
-    const getStatusColor = (status) => {
-        switch (status) {
-            case "completed":
-                return "bg-green-100 text-green-600";
-            case "open":
-                return "bg-blue-100 text-blue-600";
-            case "inprogress":
-                return "bg-yellow-100 text-yellow-600";
-            default:
-                return "bg-gray-100 text-gray-600";
-        }
-    };
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Projects</h1>
+            <p className="text-gray-500 text-sm mt-0.5">{projects.length} project{projects.length !== 1 ? "s" : ""} in workspace</p>
+          </div>
+          <button onClick={() => navigate("/new-project")} className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+            New Project
+          </button>
+        </div>
 
-    // ✅ Get step badge color
-    const getStepColor = (step) => {
-        if (step >= 5) return "bg-green-100 text-green-700";
-        if (step === 4) return "bg-purple-100 text-purple-700";
-        if (step === 3) return "bg-blue-100 text-blue-700";
-        if (step === 2) return "bg-indigo-100 text-indigo-700";
-        if (step === 1) return "bg-cyan-100 text-cyan-700";
-        return "bg-gray-100 text-gray-700";
-    };
+        {/* Search */}
+        <div className="bg-white border border-slate-100 rounded-xl p-4 mb-5 shadow-sm flex gap-3 items-center">
+          <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input
+            type="text"
+            placeholder="Search projects by name or location…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="flex-1 text-sm focus:outline-none bg-transparent text-gray-700 placeholder-gray-400"
+          />
+          {search && <button onClick={() => setSearch("")} className="text-gray-400 hover:text-gray-600 text-xs">Clear</button>}
+        </div>
 
-    // ✅ DATE FORMATTER
-    const formatDate = (dateString) => {
-        if (!dateString) return "-";
-        const d = new Date(dateString);
-        return d.toLocaleString("en-IN", {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit"
-        });
-    };
-
-    // ✅ DELETE
-    const deleteProject = async (id) => {
-        if (window.confirm("Are you sure you want to delete this project?")) {
-            try {
-                // Assuming backend has DELETE /projects/{id}
-                await api.delete(`/projects/${id}`);
-                setProjects(projects.filter((p) => p.id !== id));
-            } catch (err) {
-                alert("Failed to delete project");
-            }
-        }
-    };
-
-    // ✅ FILTER LOGIC
-    const filteredProjects = projects.filter((p) => {
-        return (
-            p.project_name.toLowerCase().includes(search.toLowerCase()) &&
-            (statusFilter === "all" || p.status === statusFilter) &&
-            (stepFilter === "all" || String(p.stepIndex) === stepFilter)
-        );
-    });
-
-    if (loading) {
-        return (
-            <MainLayout>
-                <div className="flex justify-center py-20">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
-                </div>
-            </MainLayout>
-        );
-    }
-
-    if (fetchError) {
-        return (
-            <MainLayout>
-                <div className="p-6">
-                    <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-                        <p className="text-red-600 font-medium text-lg mb-2">⚠ Unable to Load Projects</p>
-                        <p className="text-red-500 text-sm mb-4">{fetchError}</p>
-                        <button
-                            onClick={() => window.location.reload()}
-                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition-colors"
-                        >
-                            Retry
-                        </button>
-                    </div>
-                </div>
-            </MainLayout>
-        );
-    }
-
-    // ✅ Get project statistics
-    const totalProjects = projects.length;
-    const completedProjects = projects.filter(p => p.status === "completed").length;
-    const inProgressProjects = projects.filter(p => p.status === "inprogress").length;
-    const openProjects = projects.filter(p => p.status === "open").length;
-
-    return (
-        <MainLayout>
-            <div className="p-6">
-
-                {/* HEADER WITH STATS */}
-                <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-2xl font-bold">Projects</h1>
-                    <button
-                        onClick={() => navigate("/new-project")}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+        {/* Table */}
+        {filtered.length === 0 ? (
+          <div className="bg-white border border-dashed border-slate-200 rounded-2xl py-16 text-center">
+            <p className="text-5xl mb-3">📁</p>
+            <p className="text-gray-600 font-medium mb-1">{search ? "No projects match your search" : "No projects yet"}</p>
+            {!search && (
+              <button onClick={() => navigate("/new-project")} className="mt-3 bg-blue-600 text-white text-sm px-5 py-2 rounded-xl hover:bg-blue-700 transition-colors">
+                Create first project
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-100 text-xs text-gray-400 uppercase tracking-wider">
+                  <th className="px-5 py-3.5 text-left font-medium">Project</th>
+                  <th className="px-5 py-3.5 text-left font-medium hidden md:table-cell">Location</th>
+                  <th className="px-5 py-3.5 text-center font-medium">Status</th>
+                  <th className="px-5 py-3.5 text-center font-medium hidden sm:table-cell">TR</th>
+                  <th className="px-5 py-3.5 text-center font-medium hidden sm:table-cell">CFM</th>
+                  <th className="px-5 py-3.5 text-center font-medium hidden lg:table-cell">Created</th>
+                  <th className="px-5 py-3.5 text-center font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filtered.map(p => {
+                  const stepIdx = getStepIdx(p);
+                  const totalTR  = p.summary?.calc_total_tr?.toFixed(2) || "—";
+                  const totalCFM = p.summary?.calc_total_cfm?.toLocaleString() || "—";
+                  return (
+                    <tr
+                      key={p.id}
+                      className="hover:bg-slate-50 cursor-pointer transition-colors group"
+                      onClick={() => navigate(`/project/${p.id}`)}
                     >
-                        <span>+</span> New Project
-                    </button>
-                </div>
-
-
-
-                {/* 🔥 FILTER BAR */}
-                <div className="flex gap-4 mb-4 flex-wrap">
-                    {/* SEARCH */}
-                    <div className="flex-1 min-w-[200px]">
-                        <input
-                            type="text"
-                            placeholder="Search by project name..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-full border px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                    </div>
-
-                    {/* STATUS FILTER */}
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="border px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                        <option value="all">All Status</option>
-                        <option value="open">Open</option>
-                        <option value="inprogress">In Progress</option>
-                        <option value="completed">Completed</option>
-                    </select>
-
-                    {/* STEP FILTER */}
-                    <select
-                        value={stepFilter}
-                        onChange={(e) => setStepFilter(e.target.value)}
-                        className="border px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                        <option value="all">All Steps</option>
-                        {STEP_LABELS.map((label, index) => (
-                            <option key={index} value={index}>
-                                {index + 1}. {label}
-                            </option>
-                        ))}
-                    </select>
-
-                    {/* CLEAR FILTERS BUTTON */}
-                    {(search || statusFilter !== "all" || stepFilter !== "all") && (
-                        <button
-                            onClick={() => {
-                                setSearch("");
-                                setStatusFilter("all");
-                                setStepFilter("all");
-                            }}
-                            className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg transition-colors"
-                        >
-                            Clear Filters
-                        </button>
-                    )}
-                </div>
-
-                {/* TABLE */}
-                <div className="bg-white rounded-xl shadow overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead className="bg-gray-100 text-gray-600 text-sm">
-                                <tr>
-                                    <th className="p-3">ID</th>
-                                    <th className="p-3">Name</th>
-                                    <th className="p-3">Step</th>
-                                    <th className="p-3">Location</th>
-                                    <th className="p-3">Status</th>
-                                    <th className="p-3">Created</th>
-                                    <th className="p-3">Last Updated</th>
-                                    <th className="p-3 text-center">Actions</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {filteredProjects.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="8" className="text-center p-6 text-gray-500">
-                                            No projects found
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredProjects.map((p) => {
-                                        return (
-                                            <tr
-                                                key={p.id}
-                                                className="border-t hover:bg-gray-50 cursor-pointer transition-colors"
-                                                onClick={() => navigate(`/project/${p.id}`)}
-                                            >
-                                                <td className="p-3 text-sm text-gray-500 font-mono text-xs">
-                                                    {String(p.id).slice(0, 8)}...
-                                                </td>
-                                                <td className="p-3 font-medium text-gray-800">
-                                                    {p.project_name}
-                                                </td>
-                                                <td className="p-3">
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStepColor(p.stepIndex)}`}>
-                                                        {STEP_LABELS[p.stepIndex] || "Upload"}
-                                                    </span>
-                                                </td>
-                                                <td className="p-3 text-sm text-gray-600">
-                                                    {p.location || "-"}
-                                                </td>
-                                                <td className="p-3">
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(p.status)}`}>
-                                                        {p.status === "completed" ? "✓ Completed" :
-                                                            p.status === "open" ? "○ Open" :
-                                                                "⏳ In Progress"}
-                                                    </span>
-                                                </td>
-                                                <td className="p-3 text-sm text-gray-500">
-                                                    {formatDate(p.created_at)}
-                                                </td>
-                                                <td className="p-3 text-sm text-gray-500">
-                                                    {formatDate(p.updated_at)}
-                                                </td>
-                                                <td
-                                                    className="p-3 text-center space-x-2"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                >
-                                                    <button
-                                                        onClick={() => navigate(`/project/${p.id}`)}
-                                                        className="text-blue-600 hover:text-blue-800 hover:underline text-sm"
-                                                    >
-                                                        Open
-                                                    </button>
-                                                    <button
-                                                        onClick={() => deleteProject(p.id)}
-                                                        className="text-red-600 hover:text-red-800 hover:underline text-sm"
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                {/* FOOTER WITH COUNT */}
-                {filteredProjects.length > 0 && (
-                    <div className="mt-4 text-sm text-gray-500 text-right">
-                        Showing {filteredProjects.length} of {projects.length} projects
-                    </div>
-                )}
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-gray-900 group-hover:text-blue-700 transition-colors text-sm">{p.project_name}</p>
+                        <p className="text-xs text-gray-400 mt-0.5 md:hidden">{p.location}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">Zone {p.climate_info?.zone || "—"} · {p.rooms?.length || 10} rooms</p>
+                      </td>
+                      <td className="px-5 py-4 text-sm text-gray-600 hidden md:table-cell">
+                        <span className="flex items-center gap-1">
+                          <svg className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /></svg>
+                          {p.location || "—"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-center">
+                        <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STEP_COLORS[stepIdx]}`}>
+                          {STEP_LABELS[stepIdx]}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-center font-bold text-blue-700 hidden sm:table-cell">{totalTR}</td>
+                      <td className="px-5 py-4 text-center font-semibold text-violet-700 hidden sm:table-cell">{totalCFM}</td>
+                      <td className="px-5 py-4 text-center text-gray-400 text-xs hidden lg:table-cell">{formatDate(p.created_at)}</td>
+                      <td className="px-5 py-4 text-center" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => navigate(`/project/${p.id}`)}
+                            className="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline"
+                          >Open</button>
+                          <span className="text-gray-200">|</span>
+                          <button
+                            onClick={(e) => handleDelete(p.id, e)}
+                            className="text-xs text-red-400 hover:text-red-600 font-medium hover:underline"
+                          >Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 text-xs text-gray-400 text-right">
+              Showing {filtered.length} of {projects.length} projects
             </div>
-        </MainLayout>
-    );
+          </div>
+        )}
+
+      </div>
+    </MainLayout>
+  );
 }

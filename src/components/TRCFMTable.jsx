@@ -1,131 +1,99 @@
-// TRCFMTable — TR/CFM summary table using backend-calculated results.
-// Thumb rule reference columns shown alongside backend results.
-// Props:
-//   rooms  — array from GET /projects/{id}/rooms (with tr, cfm after step 3)
-//   onNext — callback to advance to Export step
+import { CALC_CONSTANTS } from "../data/mockData";
 
-import { useState } from "react";
+export default function TRCFMTable({ rooms = [], onNext, onBack }) {
+  const included = rooms.filter(r => r.is_included);
+  const totalTR  = included.reduce((s, r) => s + (r.tr || 0), 0);
+  const totalCFM = included.reduce((s, r) => s + (r.cfm || 0), 0);
+  const totalSqft = included.reduce((s, r) => s + (r.area_sqft || 0), 0);
+  const totalHeat = included.reduce((s, r) => s + (r.q_total_w || 0), 0);
 
-// Thumb rule: 140 sqft = 1 TR, 1 TR = 400 CFM
-const thumbRuleTR = (areaSqft) => (areaSqft / 140).toFixed(2);
-const thumbRuleCFM = (areaSqft) => Math.round((areaSqft / 140) * 400);
-
-export default function TRCFMTable({ rooms = [], onNext }) {
-    const [showThumbRule, setShowThumbRule] = useState(false);
-
-    const included = rooms.filter(r => r.is_included);
-    const hasResults = included.some(r => r.tr !== null && r.tr !== undefined);
-
-    const totalTR = included.reduce((s, r) => s + (r.tr || 0), 0);
-    const totalCFM = included.reduce((s, r) => s + (r.cfm || 0), 0);
-    const totalAreaSqft = included.reduce((s, r) => s + (r.area_sqft || 0), 0);
-    const thumbTotalTR = totalAreaSqft / 140;
-    const thumbTotalCFM = thumbTotalTR * 400;
-
-    return (
-        <div className="p-2">
-            <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
-                <div>
-                    <h2 className="text-xl font-bold">TR / CFM Results</h2>
-                    <p className="text-sm text-gray-500 mt-1">
-                        Backend HVAC calculation results for {included.length} included rooms
-                    </p>
-                </div>
-                <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        checked={showThumbRule}
-                        onChange={e => setShowThumbRule(e.target.checked)}
-                        className="w-4 h-4 text-blue-600 rounded"
-                    />
-                    Show thumb-rule comparison (140 sqft = 1 TR)
-                </label>
-            </div>
-
-            {!hasResults ? (
-                <div className="text-center py-12 text-gray-500">
-                    <p className="text-4xl mb-4">📐</p>
-                    <p className="font-medium">No calculation results available.</p>
-                    <p className="text-sm mt-1 text-gray-400">Complete the heat load calculation step first.</p>
-                </div>
-            ) : (
-                <div className="bg-white rounded-xl shadow overflow-hidden">
-                    <table className="w-full text-center text-sm">
-                        <thead className="bg-gray-100">
-                            <tr>
-                                <th className="p-3 text-left">Room Name</th>
-                                <th className="p-3">Type</th>
-                                <th className="p-3">Area (sqft)</th>
-                                <th className="p-3 text-blue-700">TR (Calculated)</th>
-                                <th className="p-3 text-purple-700">CFM (Calculated)</th>
-                                {showThumbRule && (
-                                    <>
-                                        <th className="p-3 text-gray-500">TR (Thumb Rule)</th>
-                                        <th className="p-3 text-gray-500">CFM (Thumb Rule)</th>
-                                    </>
-                                )}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {included.map(r => (
-                                <tr key={r.id} className="border-t hover:bg-gray-50">
-                                    <td className="p-3 text-left font-medium">{r.name || r.id}</td>
-                                    <td className="p-3">
-                                        <span className={`px-2 py-1 rounded text-xs ${
-                                            r.room_type === "glass"
-                                                ? "bg-blue-100 text-blue-600"
-                                                : "bg-green-100 text-green-600"
-                                        }`}>
-                                            {r.room_type || "wall"}
-                                        </span>
-                                    </td>
-                                    <td className="p-3">{r.area_sqft?.toFixed(1) || "-"}</td>
-                                    <td className="p-3 font-semibold text-blue-600">
-                                        {r.tr?.toFixed(3) || "-"}
-                                    </td>
-                                    <td className="p-3 font-semibold text-purple-600">
-                                        {r.cfm ? Math.round(r.cfm).toLocaleString() : "-"}
-                                    </td>
-                                    {showThumbRule && (
-                                        <>
-                                            <td className="p-3 text-gray-500">
-                                                {thumbRuleTR(r.area_sqft || 0)}
-                                            </td>
-                                            <td className="p-3 text-gray-500">
-                                                {thumbRuleCFM(r.area_sqft || 0).toLocaleString()}
-                                            </td>
-                                        </>
-                                    )}
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot className="bg-gray-50 font-semibold border-t-2">
-                            <tr>
-                                <td colSpan="2" className="p-3 text-right">TOTAL:</td>
-                                <td className="p-3">{totalAreaSqft.toFixed(0)}</td>
-                                <td className="p-3 text-blue-600">{totalTR.toFixed(2)}</td>
-                                <td className="p-3 text-purple-600">{Math.round(totalCFM).toLocaleString()}</td>
-                                {showThumbRule && (
-                                    <>
-                                        <td className="p-3 text-gray-500">{thumbTotalTR.toFixed(2)}</td>
-                                        <td className="p-3 text-gray-500">{Math.round(thumbTotalCFM).toLocaleString()}</td>
-                                    </>
-                                )}
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            )}
-
-            <div className="flex justify-end mt-6">
-                <button
-                    onClick={onNext}
-                    disabled={!hasResults}
-                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Proceed to Export →
-                </button>
-            </div>
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">TR / CFM Results</h2>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Equipment sizing for {included.length} rooms · 1 TR = {CALC_CONSTANTS.TR_FACTOR} W · 1 TR = {CALC_CONSTANTS.CFM_PER_TR} CFM
+          </p>
         </div>
-    );
+        <button onClick={onBack} className="text-sm text-gray-400 hover:text-blue-600 transition-colors">← Back</button>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-center">
+          <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider mb-1">Total TR</p>
+          <p className="text-2xl font-bold text-blue-700">{totalTR.toFixed(2)}</p>
+          <p className="text-xs text-blue-500 mt-0.5">Heat load method</p>
+        </div>
+        <div className="bg-violet-50 border border-violet-100 rounded-xl p-4 text-center">
+          <p className="text-xs text-violet-600 font-semibold uppercase tracking-wider mb-1">Total CFM</p>
+          <p className="text-2xl font-bold text-violet-700">{Math.round(totalCFM).toLocaleString()}</p>
+          <p className="text-xs text-violet-500 mt-0.5">Supply air volume</p>
+        </div>
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
+          <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-1">Floor Area</p>
+          <p className="text-2xl font-bold text-gray-700">{totalSqft.toLocaleString()}</p>
+          <p className="text-xs text-gray-400 mt-0.5">sqft · {included.length} rooms</p>
+        </div>
+        <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 text-center">
+          <p className="text-xs text-amber-600 font-semibold uppercase tracking-wider mb-1">Total Heat Load</p>
+          <p className="text-2xl font-bold text-amber-700">{(totalHeat / 1000).toFixed(1)} kW</p>
+          <p className="text-xs text-amber-500 mt-0.5">{Math.round(totalHeat).toLocaleString()} W</p>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white border border-slate-100 rounded-xl overflow-hidden mb-5 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 border-b border-slate-100">
+            <tr className="text-xs text-gray-400 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left font-medium">Room</th>
+              <th className="px-4 py-3 text-center font-medium">Area (sqft)</th>
+              <th className="px-4 py-3 text-center font-medium">Area (m²)</th>
+              <th className="px-4 py-3 text-center font-medium text-amber-600">Heat Load (W)</th>
+              <th className="px-4 py-3 text-center font-medium text-blue-700">TR</th>
+              <th className="px-4 py-3 text-center font-medium text-violet-700">CFM</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {included.map(r => {
+              const isHighLoad = r.id === "room-5" || (r.q_total_w / (r.area_m2 || 1)) > 400;
+              return (
+                <tr key={r.id} className={`hover:bg-slate-50 transition-colors ${isHighLoad ? "bg-red-50" : ""}`}>
+                  <td className="px-4 py-3 font-medium text-gray-800">
+                    {r.name}
+                    {isHighLoad && (
+                      <span className="ml-2 text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full">High load</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center tabular-nums text-gray-600">{r.area_sqft}</td>
+                  <td className="px-4 py-3 text-center tabular-nums text-gray-500">{r.area_m2?.toFixed(1)}</td>
+                  <td className="px-4 py-3 text-center tabular-nums text-amber-700 font-medium">{Math.round(r.q_total_w).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-center tabular-nums font-bold text-blue-700">{r.tr?.toFixed(3)}</td>
+                  <td className="px-4 py-3 text-center tabular-nums font-semibold text-violet-700">{Math.round(r.cfm).toLocaleString()}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="bg-blue-50 font-semibold border-t border-blue-100">
+              <td className="px-4 py-3 text-gray-800">TOTAL</td>
+              <td className="px-4 py-3 text-center text-gray-600">{totalSqft.toLocaleString()}</td>
+              <td className="px-4 py-3 text-center text-gray-500">—</td>
+              <td className="px-4 py-3 text-center text-amber-700">{Math.round(totalHeat).toLocaleString()}</td>
+              <td className="px-4 py-3 text-center text-blue-700">{totalTR.toFixed(2)}</td>
+              <td className="px-4 py-3 text-center text-violet-700">{Math.round(totalCFM).toLocaleString()}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={onNext} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center gap-2">
+          View Duct Layout →
+        </button>
+      </div>
+    </div>
+  );
 }
