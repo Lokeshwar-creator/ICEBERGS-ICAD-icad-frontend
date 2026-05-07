@@ -2,10 +2,10 @@ import { useState } from "react";
 import DXFLayerView from "./DXFLayerView";
 
 const TYPE_COLORS = {
-  wall:      "bg-blue-100 text-blue-700",
-  glass:     "bg-cyan-100 text-cyan-700",
+  wall: "bg-blue-100 text-blue-700",
+  glass: "bg-cyan-100 text-cyan-700",
   furniture: "bg-amber-100 text-amber-700",
-  other:     "bg-slate-100 text-gray-500",
+  other: "bg-slate-100 text-gray-500",
 };
 
 const TYPE_ICONS = { wall: "🧱", glass: "🪟", furniture: "🪑", other: "⚙️" };
@@ -41,17 +41,21 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
     if (!selected.length) { setError("Select at least one layer."); return; }
     if (!selected.some(l => l.type === "wall")) { setError("At least one WALL layer is required for room detection."); return; }
     setError("");
-    const wall  = layers.filter(l => l.include && l.type === "wall").map(l => l.name);
+    const wall = layers.filter(l => l.include && l.type === "wall").map(l => l.name);
     const glass = layers.filter(l => l.include && l.type === "glass").map(l => l.name);
-    const furn  = layers.filter(l => l.include && l.type === "furniture").map(l => l.name);
-    onRunDetection(wall, glass, furn, {});
+    const furn = layers.filter(l => l.include && l.type === "furniture").map(l => l.name);
+    onRunDetection({
+      wall_layers: wall,
+      glass_layers: glass,
+      furn_layers: furn,
+    });
   };
 
   const visibleSet = new Set(layers.filter(l => l.include).map(l => l.name));
 
   const grouped = {
-    wall:      layers.filter(l => l.type === "wall"      && l.include),
-    glass:     layers.filter(l => l.type === "glass"     && l.include),
+    wall: layers.filter(l => l.type === "wall" && l.include),
+    glass: layers.filter(l => l.type === "glass" && l.include),
     furniture: layers.filter(l => l.type === "furniture" && l.include),
   };
 
@@ -84,7 +88,7 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-gray-700">DXF Layers</p>
             <div className="flex gap-1.5">
-              <button onClick={() => setLayers(l => l.map(x => ({ ...x, include: true  })))} className="text-xs border border-slate-200 bg-white px-2.5 py-1 rounded-lg hover:bg-slate-50 transition-colors">All</button>
+              <button onClick={() => setLayers(l => l.map(x => ({ ...x, include: true })))} className="text-xs border border-slate-200 bg-white px-2.5 py-1 rounded-lg hover:bg-slate-50 transition-colors">All</button>
               <button onClick={() => setLayers(l => l.map(x => ({ ...x, include: false })))} className="text-xs border border-slate-200 bg-white px-2.5 py-1 rounded-lg hover:bg-slate-50 transition-colors">None</button>
             </div>
           </div>
@@ -136,8 +140,8 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
         {/* Right panel */}
         <div className="space-y-3">
           {[
-            { key: "wall",      label: "Wall / Structure Layers", icon: "🧱", bg: "bg-blue-50 border-blue-100"  },
-            { key: "glass",     label: "Glazing Layers",          icon: "🪟", bg: "bg-cyan-50 border-cyan-100"  },
+            { key: "wall", label: "Wall / Structure Layers", icon: "🧱", bg: "bg-blue-50 border-blue-100" },
+            { key: "glass", label: "Glazing Layers", icon: "🪟", bg: "bg-cyan-50 border-cyan-100" },
             { key: "furniture", label: "Furniture / Door Layers", icon: "🪑", bg: "bg-amber-50 border-amber-100" },
           ].map(({ key, label, icon, bg }) => (
             <div key={key} className={`border rounded-xl p-3.5 ${bg}`}>
@@ -145,8 +149,8 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
               <div className="flex flex-wrap gap-1.5">
                 {grouped[key].length > 0
                   ? grouped[key].map(l => (
-                      <span key={l.name} className={`text-xs px-2.5 py-1 rounded-full font-mono font-medium ${TYPE_COLORS[key]}`}>{l.name}</span>
-                    ))
+                    <span key={l.name} className={`text-xs px-2.5 py-1 rounded-full font-mono font-medium ${TYPE_COLORS[key]}`}>{l.name}</span>
+                  ))
                   : <span className="text-xs text-gray-400">No layers assigned</span>
                 }
               </div>
@@ -156,7 +160,7 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-3.5 text-sm">
             <p className="font-semibold text-blue-800 mb-1.5">Detection Parameters</p>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              {[["Min room area","2.0 m²"],["Max room area","300 m²"],["Snap tolerance","10 mm"],["Bridge gap","80 mm"]].map(([l,v]) => (
+              {[["Min room area", "2.0 m²"], ["Max room area", "300 m²"], ["Snap tolerance", "10 mm"], ["Bridge gap", "80 mm"]].map(([l, v]) => (
                 <div key={l} className="bg-white rounded-lg p-2">
                   <p className="text-gray-400">{l}</p>
                   <p className="font-semibold text-gray-800 mt-0.5">{v}</p>
@@ -171,6 +175,7 @@ export default function LayerConfig({ layerConfig, onRunDetection, onBack }) {
       <div className="mb-5">
         <p className="text-sm font-medium text-gray-600 mb-2">DXF Preview — hover to highlight layer</p>
         <DXFLayerView
+          projectId={layerConfig?.project_id}
           visibleLayers={visibleSet}
           highlightLayer={highlightLayer}
         />

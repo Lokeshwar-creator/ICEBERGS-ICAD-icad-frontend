@@ -1,28 +1,60 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { setStoredUser, DEMO_USER, DEMO_CREDENTIALS } from "../data/mockData";
+
+import api from "../api/client";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
+  const navigate = useNavigate();
+
+  // const handleSubmit = async (e) => {
+  //   e.preventDefault();
+  //   if (!form.email || !form.password) { setError("Please enter email and password."); return; }
+  //   setLoading(true);
+  //   setError("");
+  //   await new Promise(r => setTimeout(r, 800));
+  //   const user = {
+  //     ...DEMO_USER,
+  //     email: form.email,
+  //     name: form.email === DEMO_CREDENTIALS.email
+  //       ? DEMO_USER.name
+  //       : form.email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+  //   };
+  //   setStoredUser(user);
+  //   window.location.href = "/dashboard";
+  // };
+
+
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.email || !form.password) { setError("Please enter email and password."); return; }
+
     setLoading(true);
     setError("");
-    await new Promise(r => setTimeout(r, 800));
-    const user = {
-      ...DEMO_USER,
-      email: form.email,
-      name: form.email === DEMO_CREDENTIALS.email
-        ? DEMO_USER.name
-        : form.email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
-    };
-    setStoredUser(user);
-    window.location.href = "/dashboard";
+
+    try {
+      const res = await api.post("/auth/login", {
+        work_email: form.email,
+        password: form.password,
+      });
+
+      // ✅ SET SESSION STORAGE AUTH
+      sessionStorage.setItem("auth", "true");
+      sessionStorage.setItem("user", JSON.stringify(res.data.user));
+
+      // ✅ REDIRECT
+      window.location.href = "/dashboard";
+
+    } catch (err) {
+      setError(err.response?.data?.detail || "Login failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fillDemo = () => setForm({ email: DEMO_CREDENTIALS.email, password: DEMO_CREDENTIALS.password });

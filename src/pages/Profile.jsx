@@ -1,8 +1,9 @@
 import MainLayout from "../layout/MainLayout";
 import { useNavigate } from "react-router-dom";
-import { getStoredUser, getStoredProjects, clearStoredUser } from "../data/mockData";
+import { useState, useEffect } from "react";
+import api from "../api/client";
 
-const STEP_LABELS = ["Upload","Layers","Rooms","Heat Load","TR/CFM","Ducting","Completed"];
+const STEP_LABELS = ["Upload", "Layers", "Rooms", "Heat Load", "TR/CFM", "Ducting", "Completed"];
 
 function getInitials(name) {
   return (name || "U").split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
@@ -15,16 +16,63 @@ function formatDate(d) {
 
 export default function Profile() {
   const navigate = useNavigate();
-  const user = getStoredUser();
-  const projects = getStoredProjects();
+  const user = JSON.parse(sessionStorage.getItem("user"));
+  const [projects, setProjects] = useState([]);
 
-  if (!user) { navigate("/login"); return null; }
+  useEffect(() => {
+
+    if (!user) {
+      navigate("/login");
+    }
+
+  }, [user, navigate]);
+
+  if (!user) return null;
+
+
+
+  useEffect(() => {
+
+    fetchProjects();
+
+  }, []);
+
+  //Fetch Real Projects
+  const fetchProjects = async () => {
+
+    try {
+
+      const res = await api.get("/projects/");
+
+      setProjects(res.data);
+
+    } catch (err) {
+
+      console.error(err);
+
+    }
+  };
 
   const completed = projects.filter(p => p.step === "done").length;
   const inProgress = projects.length - completed;
   const totalTR = projects.reduce((s, p) => s + (p.summary?.calc_total_tr || 0), 0);
 
-  const handleLogout = () => { clearStoredUser(); window.location.href = "/login"; };
+  const handleLogout = async () => {
+
+    try {
+
+      await api.post("/auth/logout");
+
+    } catch (err) {
+
+      console.error(err);
+
+    }
+
+    sessionStorage.clear();
+
+    window.location.href = "/login";
+  };
 
   return (
     <MainLayout>
@@ -33,11 +81,11 @@ export default function Profile() {
         {/* Profile header */}
         <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-6 mb-6 flex items-center gap-5">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xl font-bold flex-shrink-0">
-            {getInitials(user.name)}
+            {getInitials(`${user.first_name} ${user.last_name}`)}
           </div>
           <div className="flex-1">
-            <h1 className="text-xl font-bold text-gray-900">{user.name || "User"}</h1>
-            <p className="text-gray-500 text-sm mt-0.5">{user.email}</p>
+            <h1 className="text-xl font-bold text-gray-900">{`${user.first_name} ${user.last_name}` || "User"}</h1>
+            <p className="text-gray-500 text-sm mt-0.5">{user.work_email}</p>
             <p className="text-xs text-gray-400 mt-0.5">{user.organization || "HVAC Engineer"}</p>
           </div>
           <div className="flex gap-2">
@@ -70,10 +118,19 @@ export default function Profile() {
           <h2 className="text-base font-semibold text-gray-800 mb-4">Account Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
-              { label: "Full Name", value: user.name || "—" },
-              { label: "Email Address", value: user.email },
+              {
+                label: "Full Name",
+                value: `${user.first_name} ${user.last_name}`
+              },
+              {
+                label: "Email Address",
+                value: user.work_email
+              },
               { label: "Organization", value: user.organization || "—" },
-              { label: "Role", value: "HVAC Design Engineer" },
+              {
+                label: "Role",
+                value: user.role_department || "Engineer"
+              },
               { label: "Plan", value: "Professional (Demo)" },
               { label: "Member Since", value: formatDate(new Date().toISOString()) },
             ].map(f => (

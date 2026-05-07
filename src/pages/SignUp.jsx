@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { setStoredUser } from "../data/mockData";
+import api from "../api/client";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -31,19 +32,55 @@ export default function Signup() {
     return e;
   };
 
+  // const handleSubmit = async (e) => {
+  //   e.preventDefault();
+  //   const errs = validate();
+  //   if (Object.keys(errs).length) { setErrors(errs); return; }
+  //   setLoading(true);
+  //   await new Promise(r => setTimeout(r, 800));
+  //   setStoredUser({
+  //     email: form.email,
+  //     name: `${form.firstName} ${form.lastName}`,
+  //     organization: "My Organization",
+  //   });
+  //   window.location.href = "/dashboard";
+  // };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
+
     setLoading(true);
-    await new Promise(r => setTimeout(r, 800));
-    setStoredUser({
-      email: form.email,
-      name: `${form.firstName} ${form.lastName}`,
-      organization: "My Organization",
-    });
-    window.location.href = "/dashboard";
+
+    try {
+      const res = await api.post("/auth/register", {
+        first_name: form.firstName,
+        last_name: form.lastName,
+        work_email: form.email,
+        password: form.password,
+        username: form.email,
+        phone_number: "",
+        role_department: "",
+        organization: "My Org"
+      });
+
+      sessionStorage.setItem("user", JSON.stringify(res.data));
+
+      navigate("/dashboard");
+
+    } catch (err) {
+      setErrors({ general: err.response?.data?.detail || "Signup failed" });
+    } finally {
+      setLoading(false);
+    }
   };
+
+
 
   const strength = pwStrength(form.password);
   const strengthColors = ["", "bg-red-400", "bg-yellow-400", "bg-blue-500", "bg-emerald-500"];
@@ -144,7 +181,7 @@ export default function Signup() {
                 {form.password && (
                   <div className="mt-2 flex items-center gap-2">
                     <div className="flex-1 flex gap-1">
-                      {[1,2,3,4].map(i => (
+                      {[1, 2, 3, 4].map(i => (
                         <div key={i} className={`h-1 flex-1 rounded-full transition-all ${strength >= i ? strengthColors[strength] : "bg-slate-200"}`} />
                       ))}
                     </div>
